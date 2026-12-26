@@ -174,7 +174,7 @@ fn generate_luau_node(node: &Node, indent: usize) -> String {
             let mut result = String::from("{\n");
             for (k, v) in map {
                 result.push_str(&"\t".repeat(indent + 1));
-                let k = if is_valid_identifier(k) {
+                let k = if is_valid_identifier(k) && !is_luau_keyword(k) {
                     k.clone()
                 } else {
                     format!("[\"{k}\"]")
@@ -217,6 +217,34 @@ fn is_valid_identifier(value: &str) -> bool {
     chars.all(is_valid_ident_char)
 }
 
+/// Reserved words that can't be used as a bare table key in Luau.
+fn is_luau_keyword(value: &str) -> bool {
+    matches!(
+        value,
+        "and"
+            | "break"
+            | "do"
+            | "else"
+            | "elseif"
+            | "end"
+            | "false"
+            | "for"
+            | "function"
+            | "if"
+            | "in"
+            | "local"
+            | "nil"
+            | "not"
+            | "or"
+            | "repeat"
+            | "return"
+            | "then"
+            | "true"
+            | "until"
+            | "while"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,6 +268,18 @@ mod tests {
         let root_node = make_test_node();
         let code = generate_code(Language::TypeScript, "name", &root_node).unwrap();
         insta::assert_snapshot!(code);
+    }
+
+    #[test]
+    fn test_luau_codegen_quotes_keywords() {
+        let mut map = BTreeMap::new();
+        map.insert("end".to_string(), Node::Number(1));
+        map.insert("function".to_string(), Node::Number(2));
+        map.insert("type".to_string(), Node::Number(3));
+        let code = generate_code(Language::Luau, "name", &Node::Table(map)).unwrap();
+        assert!(code.contains("[\"end\"] = 1,"), "{code}");
+        assert!(code.contains("[\"function\"] = 2,"), "{code}");
+        assert!(code.contains("\ttype = 3,"), "{code}");
     }
 
     #[test]
